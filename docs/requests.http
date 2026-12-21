@@ -1,0 +1,121 @@
+### Sample requests (VS Code "REST Client" / JetBrains HTTP client). Run top to bottom.
+@base = http://localhost:8000/api/v1
+
+### 1. Register an attendee
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"name": "Ayesha Khan", "email": "ayesha@example.com", "password": "Passw0rd!x"}
+
+### 2. Log in (copy access_token into the variables below)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "ayesha@example.com", "password": "Passw0rd!x"}
+
+@attendee_token = PASTE_ATTENDEE_TOKEN
+@organizer_token = PASTE_ORGANIZER_TOKEN
+@admin_token = PASTE_ADMIN_TOKEN
+
+### 3. Admin: create a category (admin created with: python -m app.scripts.create_admin)
+POST {{base}}/categories
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{"name": "Workshops"}
+
+### 4. Admin: promote a user to organizer
+PATCH {{base}}/admin/users/2
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{"role": "organizer"}
+
+### 5. Organizer: create an event (starts as a draft)
+POST {{base}}/events
+Authorization: Bearer {{organizer_token}}
+Content-Type: application/json
+
+{
+  "title": "Intro to FastAPI",
+  "description": "Hands-on workshop",
+  "category_id": 1,
+  "venue": "Main Hall",
+  "city": "Lahore",
+  "start_at": "2027-03-01T10:00:00Z",
+  "end_at": "2027-03-01T13:00:00Z",
+  "registration_deadline": "2027-02-28T10:00:00Z",
+  "capacity": 30,
+  "price": "25.00"
+}
+
+### 6. Organizer: publish it
+POST {{base}}/events/1/publish
+Authorization: Bearer {{organizer_token}}
+
+### 7. Public: search published events
+GET {{base}}/events?q=fastapi&city=lahore&available_only=true&sort=price&order=asc&page=1&page_size=10
+
+### 8. Admin: create a coupon
+POST {{base}}/coupons
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{"code": "SAVE10", "discount_type": "percentage", "value": "10", "usage_limit": 100}
+
+### 9. Attendee: preview the coupon
+POST {{base}}/coupons/validate
+Authorization: Bearer {{attendee_token}}
+Content-Type: application/json
+
+{"code": "SAVE10", "event_id": 1, "quantity": 2}
+
+### 10. Attendee: book seats (Idempotency-Key makes retries safe)
+POST {{base}}/events/1/bookings
+Authorization: Bearer {{attendee_token}}
+Idempotency-Key: order-0001-abcdef
+Content-Type: application/json
+
+{"quantity": 2, "coupon_code": "SAVE10"}
+
+### 11. Attendee: pay with the simulated gateway (tok_success | tok_declined | tok_insufficient_funds)
+POST {{base}}/bookings/BK-XXXXXXXXXX/payments
+Authorization: Bearer {{attendee_token}}
+Content-Type: application/json
+
+{"payment_token": "tok_success"}
+
+### 12. Attendee: booking history, notifications
+GET {{base}}/bookings/me
+Authorization: Bearer {{attendee_token}}
+
+###
+GET {{base}}/notifications?unread_only=true
+Authorization: Bearer {{attendee_token}}
+
+### 13. Attendee: join the waitlist of a full event
+POST {{base}}/events/1/waitlist
+Authorization: Bearer {{attendee_token}}
+Content-Type: application/json
+
+{"quantity": 1}
+
+### 14. Attendee: cancel a booking
+POST {{base}}/bookings/BK-XXXXXXXXXX/cancel
+Authorization: Bearer {{attendee_token}}
+
+### 15. Organizer: attendees, dashboard
+GET {{base}}/events/1/attendees
+Authorization: Bearer {{organizer_token}}
+
+###
+GET {{base}}/organizer/dashboard?date_from=2027-01-01T00:00:00Z
+Authorization: Bearer {{organizer_token}}
+
+### 16. Admin: platform summary and audit log
+GET {{base}}/admin/reports/summary
+Authorization: Bearer {{admin_token}}
+
+###
+GET {{base}}/admin/audit-logs?action=event.publish
+Authorization: Bearer {{admin_token}}

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light dark" />
+<title>Box Office — Event Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body class="is-auth">
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Mobile top bar -->
+  <header class="topbar">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="rail">
+      <span class="burger" aria-hidden="true"></span>
+    </button>
+    <span class="rail-brand-mark" aria-hidden="true">BO</span>
+    <strong class="topbar-title">Box Office</strong>
+  </header>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <div class="shell">
+
+    <!-- Left rail -->
+    <aside class="rail" id="rail">
+      <div class="rail-brand">
+        <span class="rail-brand-mark" aria-hidden="true">BO</span>
+        <div class="rail-brand-text">
+          <strong>Box Office</strong>
+          <span>Event Console</span>
+        </div>
+      </div>
+
+      <div class="rail-session" id="sessionBox"></div>
+
+      <nav class="rail-nav" id="railNav" aria-label="Main">
+        <a class="nav-item" href="#/events" data-route="events">Events</a>
+        <a class="nav-item" href="#/bookings" data-route="bookings">My bookings</a>
+        <a class="nav-item" href="#/organizer" data-route="organizer" data-requires-role="organizer,admin" hidden>Organizer desk</a>
+        <a class="nav-item" href="#/admin" data-route="admin" data-requires-role="admin" hidden>Admin desk</a>
+      </nav>
+
+      <div class="rail-foot">
+        <span class="dot" id="apiDot"></span>
+        <span id="apiStatusText">Checking API…</span>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main" id="main" tabindex="-1">
+
+      <!-- LOGIN -->
+      <section class="screen screen-auth" id="screen-login" aria-labelledby="loginTitle">
+        <div class="auth-card">
+          <div class="auth-brand">
+            <span class="rail-brand-mark" aria-hidden="true">BO</span>
+            <span>Box Office</span>
+          </div>
+          <h1 id="loginTitle" tabindex="-1">Sign in</h1>
+          <p class="auth-sub">Welcome back. Sign in to browse events and manage your bookings.</p>
+
+          <form id="loginForm" novalidate>
+            <div class="field">
+              <label for="loginEmail">Email</label>
+              <input type="email" id="loginEmail" name="email" autocomplete="username" aria-describedby="loginEmailError" />
+              <span class="field-error" id="loginEmailError"></span>
+            </div>
+            <div class="field">
+              <label for="loginPassword">Password</label>
+              <div class="input-group">
+                <input type="password" id="loginPassword" name="password" autocomplete="current-password" aria-describedby="loginPasswordError" />
+                <button class="pw-toggle" type="button" data-toggle-password="loginPassword" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <span class="field-error" id="loginPasswordError"></span>
+            </div>
+            <p class="form-msg" id="loginMsg" role="alert"></p>
+            <button class="btn btn-primary btn-block" id="loginBtn" type="submit" data-busy-label="Signing in…">Sign in</button>
+          </form>
+
+          <p class="auth-switch">New here? <a href="#/register">Create an account</a></p>
+        </div>
+      </section>
+
+      <!-- REGISTER -->
+      <section class="screen screen-auth" id="screen-register" aria-labelledby="registerTitle">
+        <div class="auth-card">
+          <div class="auth-brand">
+            <span class="rail-brand-mark" aria-hidden="true">BO</span>
+            <span>Box Office</span>
+          </div>
+          <h1 id="registerTitle" tabindex="-1">Create account</h1>
+          <p class="auth-sub">Registering always creates an attendee account. Organizer and admin roles are granted by an admin.</p>
+
+          <form id="registerForm" novalidate>
+            <div class="field">
+              <label for="regName">Name</label>
+              <input type="text" id="regName" name="name" autocomplete="name" aria-describedby="regNameError" />
+              <span class="field-error" id="regNameError"></span>
+            </div>
+            <div class="field">
+              <label for="regEmail">Email</label>
+              <input type="email" id="regEmail" name="email" autocomplete="username" aria-describedby="regEmailError" />
+              <span class="field-error" id="regEmailError"></span>
+            </div>
+            <div class="field">
+              <label for="regPassword">Password</label>
+              <div class="input-group">
+                <input type="password" id="regPassword" name="password" autocomplete="new-password" minlength="8" aria-describedby="regPasswordHint regPasswordError" />
+                <button class="pw-toggle" type="button" data-toggle-password="regPassword" aria-pressed="false" aria-label="Show password">Show</button>
+              </div>
+              <span class="field-hint" id="regPasswordHint">At least 8 characters.</span>
+              <span class="field-error" id="regPasswordError"></span>
+            </div>
+            <p class="form-msg" id="registerMsg" role="alert"></p>
+            <button class="btn btn-primary btn-block" id="registerBtn" type="submit" data-busy-label="Creating account…">Create account</button>
+          </form>
+
+          <p class="auth-switch">Already registered? <a href="#/login">Sign in</a></p>
+        </div>
+      </section>
+
+      <!-- EVENTS -->
+      <section class="screen" id="screen-events" aria-labelledby="eventsTitle">
+        <header class="screen-head">
+          <h1 id="eventsTitle" tabindex="-1">Events</h1>
+          <p>Published events are open to booking.</p>
+        </header>
+
+        <form class="toolbar" id="eventFilters" role="search" novalidate>
+          <div class="toolbar-field toolbar-grow">
+            <label class="sr-only" for="eventSearch">Search events</label>
+            <input type="search" id="eventSearch" placeholder="Search by title or description" autocomplete="off" />
+          </div>
+          <div class="toolbar-field">
+            <label class="sr-only" for="eventCategory">Category</label>
+            <select id="eventCategory"><option value="">All categories</option></select>
+          </div>
+          <div class="toolbar-field">
+            <label class="sr-only" for="eventCity">City</label>
+            <input type="text" id="eventCity" placeholder="City" autocomplete="off" />
+          </div>
+          <div class="toolbar-field">
+            <label class="sr-only" for="eventPrice">Price</label>
+            <select id="eventPrice">
+              <option value="">Free &amp; paid</option>
+              <option value="free">Free only</option>
+              <option value="paid">Paid only</option>
+            </select>
+          </div>
+          <button class="btn btn-ghost" id="eventRefreshBtn" type="button">Refresh</button>
+          <button class="btn btn-secondary" id="newEventBtn" type="button" data-requires-role="organizer,admin" hidden>New event</button>
+        </form>
+
+        <div class="card-grid" id="eventsGrid" aria-live="polite"></div>
+        <p class="empty-state" id="eventsEmpty" hidden>No events match your filters.</p>
+        <nav class="pager" id="eventsPager" aria-label="Events pagination" hidden></nav>
+      </section>
+
+      <!-- BOOKINGS -->
+      <section class="screen" id="screen-bookings" aria-labelledby="bookingsTitle">
+        <header class="screen-head">
+          <h1 id="bookingsTitle" tabindex="-1">My bookings</h1>
+          <p>Every seat you've reserved, paid for, or cancelled.</p>
+        </header>
+
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="bookingsRefreshBtn" type="button">Refresh</button>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap">
+            <table class="data-table" id="bookingsTable">
+              <thead>
+                <tr>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Qty</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Payment</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="bookingsEmpty" hidden>No bookings yet — reserve a seat from the Events screen.</p>
+        </div>
+      </section>
+
+      <!-- ORGANIZER DESK -->
+      <section class="screen" id="screen-organizer" aria-labelledby="organizerTitle">
+        <header class="screen-head">
+          <h1 id="organizerTitle" tabindex="-1">Organizer desk</h1>
+          <p>Your events, seats, and revenue at a glance.</p>
+        </header>
+
+        <div class="stat-row" id="organizerStats"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Your events</h2>
+            <div class="panel-tools">
+              <label class="sr-only" for="organizerStatus">Filter by status</label>
+              <select id="organizerStatus">
+                <option value="">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="completed">Completed</option>
+              </select>
+              <button class="btn btn-secondary btn-small" id="organizerNewBtn" type="button">New event</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="organizerEventsTable">
+              <thead>
+                <tr>
+                  <th scope="col">Title</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Seats</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="organizerEmpty" hidden>No events for this filter.</p>
+        </div>
+      </section>
+
+      <!-- ADMIN DESK -->
+      <section class="screen" id="screen-admin" aria-labelledby="adminTitle">
+        <header class="screen-head">
+          <h1 id="adminTitle" tabindex="-1">Admin desk</h1>
+          <p>Platform-wide figures, roles, and categories.</p>
+        </header>
+
+        <div class="stat-row" id="adminStats"></div>
+
+        <div class="panel" id="usersPanel">
+          <div class="panel-head">
+            <h2>Users</h2>
+            <div class="panel-tools">
+              <label class="sr-only" for="userSearch">Search users</label>
+              <input type="search" id="userSearch" placeholder="Search name or email" autocomplete="off" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="usersTable">
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="usersEmpty" hidden>No users found.</p>
+          <nav class="pager" id="usersPager" aria-label="Users pagination" hidden></nav>
+        </div>
+
+        <div class="split">
+          <!-- Shown only when GET /admin/users is not available -->
+          <div class="panel" id="promotePanel" hidden>
+            <h2>Promote a user</h2>
+            <form id="promoteForm" novalidate>
+              <div class="field">
+                <label for="promoteUserId">User ID</label>
+                <input type="number" id="promoteUserId" min="1" aria-describedby="promoteUserIdError" />
+                <span class="field-error" id="promoteUserIdError"></span>
+              </div>
+              <div class="field">
+                <label for="promoteRole">New role</label>
+                <select id="promoteRole">
+                  <option value="attendee">Attendee</option>
+                  <option value="organizer">Organizer</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <button class="btn btn-secondary" id="promoteBtn" type="submit" data-busy-label="Updating…">Update role</button>
+              <p class="inline-msg" id="promoteMsg" role="status"></p>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2>New category</h2>
+            <form id="categoryForm" novalidate>
+              <div class="field">
+                <label for="categoryName">Name</label>
+                <input type="text" id="categoryName" placeholder="Workshops" aria-describedby="categoryNameError" />
+                <span class="field-error" id="categoryNameError"></span>
+              </div>
+              <button class="btn btn-secondary" id="categoryBtn" type="submit" data-busy-label="Creating…">Create category</button>
+              <p class="inline-msg" id="categoryMsg" role="status"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modal: new event -->
+  <div class="modal-backdrop" id="eventModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
+      <h2 id="eventModalTitle">New event</h2>
+      <form id="eventForm" novalidate>
+        <div class="modal-grid">
+          <div class="field"><label for="evTitle">Title</label><input type="text" id="evTitle" data-autofocus /></div>
+          <div class="field"><label for="evCategoryId">Category</label><select id="evCategoryId"></select></div>
+          <div class="field field-wide"><label for="evDescription">Description</label><textarea id="evDescription" rows="2"></textarea></div>
+          <div class="field"><label for="evStart">Starts at (your local time)</label><input type="datetime-local" id="evStart" /></div>
+          <div class="field"><label for="evEnd">Ends at (your local time)</label><input type="datetime-local" id="evEnd" /></div>
+          <div class="field"><label for="evDeadline">Registration deadline (your local time)</label><input type="datetime-local" id="evDeadline" /></div>
+          <div class="field"><label for="evCapacity">Capacity</label><input type="number" id="evCapacity" min="1" value="20" /></div>
+          <div class="field"><label for="evPrice">Price</label><input type="text" id="evPrice" value="0.00" inputmode="decimal" /></div>
+          <div class="field"><label for="evVenue">Venue</label><input type="text" id="evVenue" /></div>
+          <div class="field"><label for="evCity">City</label><input type="text" id="evCity" /></div>
+          <div class="field field-wide"><label for="evOnlineUrl">Online URL (leave blank if in-person)</label><input type="text" id="evOnlineUrl" /></div>
+        </div>
+        <p class="form-msg" id="eventModalMsg" role="alert"></p>
+        <div class="actions actions-right">
+          <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" id="eventModalSave" type="submit" data-busy-label="Creating…">Create draft</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: book seats -->
+  <div class="modal-backdrop" id="bookModal" hidden>
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="bookModalTitle">
+      <h2 id="bookModalTitle">Book seats</h2>
+      <form id="bookForm" novalidate>
+        <p class="modal-note" id="bookInfo"></p>
+        <div class="field">
+          <label for="bookQty">Seats</label>
+          <input type="number" id="bookQty" min="1" value="1" inputmode="numeric" aria-describedby="bookQtyHint bookQtyError" data-autofocus />
+          <span class="field-hint" id="bookQtyHint"></span>
+          <span class="field-error" id="bookQtyError"></span>
+        </div>
+        <div class="field">
+          <label for="bookCoupon">Coupon code (optional)</label>
+          <div class="input-group">
+            <input type="text" id="bookCoupon" autocomplete="off" aria-describedby="bookCouponMsg" />
+            <button class="pw-toggle" type="button" id="bookCouponBtn" data-busy-label="Checking…">Apply</button>
+          </div>
+          <span class="inline-msg" id="bookCouponMsg" role="status"></span>
+        </div>
+        <dl class="totals">
+          <div><dt>Subtotal</dt><dd id="bookSubtotal">$0.00</dd></div>
+          <div id="bookDiscountRow" hidden><dt>Discount</dt><dd id="bookDiscount">$0.00</dd></div>
+          <div class="totals-final"><dt>Total</dt><dd id="bookTotal">$0.00</dd></div>
+        </dl>
+        <p class="form-msg" id="bookModalMsg" role="alert"></p>
+        <div class="actions actions-right">
+          <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" id="bookModalSave" type="submit" data-busy-label="Reserving…">Reserve</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: pay (demo) -->
+  <div class="modal-backdrop" id="payModal" hidden>
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+      <h2 id="payModalTitle">Pay for booking</h2>
+      <form id="payForm" novalidate autocomplete="off">
+        <p class="modal-note" id="payInfo"></p>
+        <p class="demo-note">Demo only: no card details are sent or stored. A test payment token is used instead.</p>
+        <div class="field">
+          <label for="payName">Name on card</label>
+          <input type="text" id="payName" autocomplete="off" aria-describedby="payNameError" data-autofocus />
+          <span class="field-error" id="payNameError"></span>
+        </div>
+        <div class="field">
+          <label for="payNumber">Card number</label>
+          <input type="text" id="payNumber" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242" aria-describedby="payNumberError" />
+          <span class="field-error" id="payNumberError"></span>
+        </div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="payExpiry">Expiry (MM/YY)</label>
+            <input type="text" id="payExpiry" inputmode="numeric" autocomplete="off" placeholder="12/30" maxlength="5" aria-describedby="payExpiryError" />
+            <span class="field-error" id="payExpiryError"></span>
+          </div>
+          <div class="field">
+            <label for="payCvc">CVC</label>
+            <input type="text" id="payCvc" inputmode="numeric" autocomplete="off" placeholder="123" maxlength="4" aria-describedby="payCvcError" />
+            <span class="field-error" id="payCvcError"></span>
+          </div>
+        </div>
+        <p class="form-msg" id="payMsg" role="alert"></p>
+        <div class="actions actions-right">
+          <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" id="paySubmit" type="submit" data-busy-label="Processing…">Pay now</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: confirm -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal modal-narrow" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <h2 id="confirmTitle">Are you sure?</h2>
+      <p class="modal-note" id="confirmText"></p>
+      <div class="actions actions-right">
+        <button class="btn btn-ghost" type="button" id="confirmNo" data-close data-autofocus>Keep it</button>
+        <button class="btn btn-danger" type="button" id="confirmYes">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
