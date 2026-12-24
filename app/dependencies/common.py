@@ -6,10 +6,11 @@ from typing import Annotated
 
 from fastapi import Header, Path, Query, Request
 from fastapi.dependencies.models import Dependant
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
 from app.core.exceptions import BadRequest
-from app.schemas.common import MAX_ID
+from app.schemas.common import FORBIDDEN_CHARS_MESSAGE, MAX_ID, has_forbidden_chars
 
 IdPath = Annotated[int, Path(ge=1, le=MAX_ID, description="Numeric resource id")]
 
@@ -50,6 +51,20 @@ async def reject_unknown_query_params(request: Request) -> None:
             code="unknown_query_parameter",
             details=[{"field": name, "message": "not supported"} for name in unknown],
         )
+
+
+def check_text(location: str, name: str, value: str) -> None:
+    """Raise the standard 422 response if a raw string contains forbidden characters."""
+    if has_forbidden_chars(value):
+        raise RequestValidationError([{"loc": (location, name), "msg": FORBIDDEN_CHARS_MESSAGE}])
+
+
+async def reject_control_characters(request: Request) -> None:
+    """Applied to every API route: path and query values must never reach the database unchecked."""
+    for name, value in request.path_params.items():
+        check_text("path", name, str(value))
+    for name, value in request.query_params.multi_items():
+        check_text("query", name, value)
 
 
 def as_utc(value: datetime | None) -> datetime | None:

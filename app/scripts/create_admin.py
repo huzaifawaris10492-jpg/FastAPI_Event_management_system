@@ -10,7 +10,8 @@ import getpass
 import os
 import sys
 
-from pydantic import TypeAdapter, ValidationError
+from email_validator import EmailNotValidError, validate_email
+from pydantic import ValidationError
 
 from app.core.security import hash_password
 from app.database.session import dispose_engine, get_sessionmaker, init_engine
@@ -18,7 +19,6 @@ from app.models import User
 from app.models.enums import Role
 from app.repositories import users as users_repo
 from app.schemas.auth import validate_password_strength
-from app.schemas.common import NormalizedEmail
 
 
 async def create_admin(email: str, name: str, password: str) -> str:
@@ -45,11 +45,20 @@ def main() -> int:
     args = parser.parse_args()
     password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Password: ")
     try:
-        email = TypeAdapter(NormalizedEmail).validate_python(args.email)
+        # check_deliverability=False: this script is for local/dev admin
+        # creation, where addresses like admin@company.test or
+        # admin@myapp.local are common and intentional. Deliverability
+        # checks (DNS/MX lookups) reject those by default, which is the
+        # right behaviour for real user-facing registration but wrong
+        # here. Real registration still goes through NormalizedEmail in
+        # app/schemas/common.py with deliverability checks ON — this
+        # script alone is the exception.
+        email_info = validate_email(args.email, check_deliverability=False)
+        email = email_info.normalized
         validate_password_strength(password)
         if len(password) < 8:
             raise ValueError("Password must be at least 8 characters.")
-    except (ValidationError, ValueError) as exc:
+    except (EmailNotValidError, ValidationError, ValueError) as exc:
         print(f"Invalid input: {exc}", file=sys.stderr)
         return 2
     print(f"Admin {email} {asyncio.run(create_admin(email, args.name.strip(), password))}.")

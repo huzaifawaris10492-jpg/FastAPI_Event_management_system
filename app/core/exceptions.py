@@ -107,8 +107,13 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         # Only the location and message are returned: never echo the submitted value
         # (it may be a password) or internal context objects.
+        # A field name can be client input (an unknown key), so make sure it can be encoded.
         details = [
-            {"field": ".".join(str(part) for part in err["loc"]), "message": str(err["msg"])} for err in exc.errors()
+            {
+                "field": ".".join(str(part) for part in err["loc"]).encode("utf-8", "replace").decode(),
+                "message": str(err["msg"]),
+            }
+            for err in exc.errors()
         ]
         return JSONResponse(
             status_code=422,

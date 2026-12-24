@@ -66,9 +66,11 @@ def _reset_globals() -> None:
 
 @pytest_asyncio.fixture
 async def db(tmp_path) -> AsyncIterator[None]:
-    url = f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
+    # Set TEST_DATABASE_URL to run the suite against PostgreSQL (the database is wiped before every test).
+    url = os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
     engine = db_session.init_engine(url)
     async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
     yield
     await drain_pending()

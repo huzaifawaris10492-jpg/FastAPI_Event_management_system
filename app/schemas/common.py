@@ -1,16 +1,35 @@
 """Shared schema building blocks."""
 
 import math
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Generic, TypeVar
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+)
 
 T = TypeVar("T")
 
 # Largest id a 32-bit database integer can hold; anything above can never exist (and would overflow SQLite).
 MAX_ID = 2_147_483_647
+
+
+# Control characters (except tab and newlines) and lone surrogates. PostgreSQL cannot store NUL,
+# and surrogates cannot be encoded as UTF-8.
+_FORBIDDEN_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+FORBIDDEN_CHARS_MESSAGE = "Control characters are not allowed."
+
+
+def has_forbidden_chars(value: str) -> bool:
+    return _FORBIDDEN_CHARS.search(value) is not None
 
 
 class ORMModel(BaseModel):
@@ -23,6 +42,13 @@ class StrictModel(BaseModel):
     """Request schemas reject unknown fields (so `role`, `price`, `status`... cannot be smuggled in)."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_control_chars(cls, value: Any) -> Any:
+        if isinstance(value, str) and has_forbidden_chars(value):
+            raise ValueError(FORBIDDEN_CHARS_MESSAGE)
+        return value
 
 
 def _to_utc(value: datetime) -> datetime:

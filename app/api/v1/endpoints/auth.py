@@ -6,6 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.core.exceptions import Unauthorized
 from app.core.rate_limit import rate_limit
 from app.dependencies.auth import SessionDep, TokenDep
+from app.dependencies.common import check_text
 from app.schemas.auth import (
     LoginIn,
     PasswordResetConfirmIn,
@@ -36,6 +37,9 @@ async def login(data: LoginIn, session: SessionDep) -> TokenOut:
 @router.post("/token", response_model=TokenOut, dependencies=[_limit], include_in_schema=True)
 async def login_form(form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep) -> TokenOut:
     """Form-based login used by the Swagger UI "Authorize" button."""
+    # Form fields do not go through StrictModel, so they are checked here.
+    check_text("body", "username", form.username)
+    check_text("body", "password", form.password)
     return await auth_service.login(session, email=form.username.strip().lower(), password=form.password)
 
 

@@ -1,7 +1,7 @@
 """Extreme and malformed input must produce a clean 4xx, never a 500 and never a state change."""
 
 import pytest
-
+import json
 from tests.conftest import event_payload
 
 HUGE = 10**30
@@ -127,3 +127,38 @@ def test_json_booleans_are_not_accepted_as_integers(model_path, payload):
     module, name = model_path.rsplit(".", 1)
     with pytest.raises(ValidationError):
         getattr(importlib.import_module(module), name).model_validate(payload)
+
+
+
+
+@pytest.mark.parametrize("bad", ["a\x00b", "a\x1bb", "a\ud800b"])
+async def test_control_characters_in_bodies_are_422(client, attendee, make_event, bad):
+    event = await make_event()
+    register = {"name": bad, "email": "nul@example.com", "password": "Passw0rd!x"}
+    requests = [
+        ("POST", "/auth/register", register, {}),
+        ("PATCH", "/users/me", {"name": bad}, attendee.headers),
+        ("POST", f"/events/{event['id']}/bookings", {"quantity": 1, "coupon_code": bad}, attendee.headers),
+    ]
+    for method, path, body, headers in requests:
+        # json.dumps escapes the character, so it reaches the app the way a real client would send it.
+        response = await client.request(
+            method, path, content=json.dumps(body), headers={**headers, "Content-Type": "application/json"}
+        )
+        assert response.status_code == 422, (path, response.text)
+
+
+async def test_control_characters_in_query_and_form_are_422(client):
+    assert (await client.get("/events?q=%00")).status_code == 422
+    form = {"username": "a\x00@example.com", "password": "Passw0rd!x"}
+    assert (await client.post("/auth/token", data=form)).status_code == 422
+
+
+async def test_unencodable_unknown_key_is_422(client):
+    response = await client.post("/auth/login", content=b'{"\\ud800": 1}', headers={"Content-Type": "application/json"})
+    assert response.status_code == 422
+
+
+async def test_multiline_text_is_still_allowed(client, organizer, category):
+    payload = event_payload(category, description="line one\nline two\ttabbed")
+    assert (await client.post("/events", json=payload, headers=organizer.headers)).status_code == 201
