@@ -5,8 +5,6 @@ services:
       POSTGRES_USER: events
       POSTGRES_PASSWORD: events
       POSTGRES_DB: events
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,8 +18,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in your shell or in .env}
+      # Production mode never logs e-mail bodies (they contain password-reset tokens).
+      ENVIRONMENT: production
       # Inside the compose network the database host is the service name.
       DATABASE_URL: postgresql+asyncpg://events:events@db:5432/events
     ports:
