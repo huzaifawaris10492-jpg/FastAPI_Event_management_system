@@ -21,6 +21,7 @@ app/
                      notifications, organizer, admin
   tasks/             mock email outbox, after-commit notifications, pending-hold expiry sweeper
   scripts/           create_admin CLI
+frontend/            box-office console (static HTML/CSS/JS) — served at /console
 alembic/             async migration environment + initial schema
 tests/               pytest suite grouped by feature
 docs/requests.http   sample requests
@@ -40,12 +41,18 @@ uvicorn app.main:app --reload
 
 Docs: <http://localhost:8000/docs> (Swagger), `/redoc`, and `/openapi.json` (import into Postman or Insomnia).
 
+The console (a small front end for exercising the API by hand) is served at <http://localhost:8000/console>
+once the server is running.
+
 ### Docker
 
 ```bash
 export JWT_SECRET=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
 docker compose up --build     # postgres:16 + api; the api runs `alembic upgrade head` on start
 ```
+
+Compose reads `JWT_SECRET` from your shell or from `.env`, and refuses to start if it is missing. The `.env.example`
+placeholder is rejected by the app. Compose runs the API in `production` mode.
 
 ### Create the first admin
 
@@ -56,6 +63,8 @@ ADMIN_PASSWORD='choose-a-strong-pass1' python -m app.scripts.create_admin --emai
 ```
 
 If `ADMIN_PASSWORD` is unset you are prompted. Running it for an existing email promotes that user to admin.
+
+Reserved domains such as `.test` or `.local` are rejected, so use an address like `admin@example.com`.
 
 ## Configuration
 
@@ -74,6 +83,9 @@ All settings come from environment variables or `.env`. Invalid values stop the 
 
 `.env.example` contains no real secrets. Never commit `.env`.
 
+Outside `production`, mock emails are logged with their full body, **including password-reset tokens**. Use
+`ENVIRONMENT=production` anywhere other people can read the logs.
+
 ## Using the API
 
 Base path `/api/v1`. Typical flow (see `docs/requests.http` for 16 ready-made requests):
@@ -82,15 +94,16 @@ Base path `/api/v1`. Typical flow (see `docs/requests.http` for 16 ready-made re
 2. Organizer: `POST /events`, then `POST /events/{id}/publish`.
 3. Attendee: `GET /events?q=&category_id=&sort=&order=&page=&page_size=` (filtering, sorting and paging run in SQL),
    `POST /events/{id}/bookings` with `{"quantity": 2, "coupon_code": null}`.
-4. Pay: `POST /bookings/{reference}/payments` with `{"token": "tok_success"}`.
-5. Cancel: `POST /bookings/{reference}/cancel`. Full event full? `POST /events/{id}/waitlist`.
+4. Pay: `POST /bookings/{reference}/payments` with `{"payment_token": "tok_success"}`.
+5. Cancel: `POST /bookings/{reference}/cancel`. Event full? `POST /events/{id}/waitlist`.
 
 Booking and payment requests accept an `Idempotency-Key` header: the first call returns 201, a replay returns 200
 with the same result.
 
 Errors always look like
 `{"error": {"code": "...", "message": "...", "details": ...}, "timestamp": "...Z"}`. Conflicts return 409,
-validation 422 (submitted values are never echoed back).
+validation 422 (submitted values are never echoed back). Control characters other than tab and newline (e.g. a NUL byte) in body fields,
+path parameters and query parameters are rejected with 422 rather than reaching the database.
 
 ## Business rules
 
@@ -118,19 +131,27 @@ validation 422 (submitted values are never echoed back).
 - **Time:** everything is UTC. Request datetimes must carry a timezone; naive query-string datetimes are read as UTC.
 - **Notifications** are written after the transaction commits; a failure there never breaks the request.
 - **Validation:** unknown fields and unknown list query parameters are rejected; integer fields reject JSON
-  booleans; ids are bounded to 2,147,483,647.
+  booleans; ids are bounded to 2,147,483,647; control characters (except tab and newline) are rejected in body, path and query values.
 
 ## Tests and lint
 
 ```bash
-pytest -q          # 312 tests, about 20 seconds, SQLite, frozen clock
+pytest -q          # 318 tests, about 30-70 seconds, SQLite by default, frozen clock
 ruff check . && ruff format --check .
+```
+
+To run the tests against PostgreSQL, set `TEST_DATABASE_URL` to an **empty test database**: its tables are dropped
+before every test.
+
+```bash
+TEST_DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/events_test pytest -q
 ```
 
 Tests are grouped by feature (auth, permissions, events, bookings, payments, coupons, waitlist, concurrency,
 notifications, reviews, dashboards, errors/docs, migrations, security/config, hostile input). The migration test
 checks there is no drift between models and the migration and that downgrade works. CI (`.github/workflows/ci.yml`)
-runs lint and tests on Python 3.11, 3.12 and 3.13.
+runs lint and tests on Python 3.11, 3.12 and 3.13 against SQLite, and a separate job runs the same suite against a
+PostgreSQL 16 service container. Another job builds and starts the Docker setup.
 
 ## Mocked and out of scope
 
@@ -141,7 +162,7 @@ runs lint and tests on Python 3.11, 3.12 and 3.13.
 
 ## Known limitations
 
-- The suite runs on SQLite. The schema and queries are portable and the migration has Postgres-specific partial
-  indexes, but this project has **not been exercised against a live PostgreSQL** and the Docker images were not built
-  in the authoring environment.
 - Under SQLite, writes are serialized, so concurrency tests prove correctness, not Postgres-level throughput.
+- The database port is not published to the host by `docker-compose.yml`; the API reaches it over the internal
+  compose network. If you need a GUI client to connect directly for debugging, bind it to localhost only
+  (`127.0.0.1:5432:5432`) rather than publishing it openly.
