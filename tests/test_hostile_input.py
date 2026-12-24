@@ -1,7 +1,9 @@
 """Extreme and malformed input must produce a clean 4xx, never a 500 and never a state change."""
 
-import pytest
 import json
+
+import pytest
+
 from tests.conftest import event_payload
 
 HUGE = 10**30
@@ -127,8 +129,6 @@ def test_json_booleans_are_not_accepted_as_integers(model_path, payload):
     module, name = model_path.rsplit(".", 1)
     with pytest.raises(ValidationError):
         getattr(importlib.import_module(module), name).model_validate(payload)
-
-
 
 
 @pytest.mark.parametrize("bad", ["a\x00b", "a\x1bb", "a\ud800b"])

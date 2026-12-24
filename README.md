@@ -83,9 +83,7 @@ All settings come from environment variables or `.env`. Invalid values stop the 
 
 `.env.example` contains no real secrets. Never commit `.env`.
 
-Outside `production`, mock emails are logged with their full body, **including password-reset tokens**. Use
-`ENVIRONMENT=production` anywhere other people can read the logs.
-
+Outside `production`, mock emails are logged with their full body, except password-reset emails, whose body is never logged.
 ## Using the API
 
 Base path `/api/v1`. Typical flow (see `docs/requests.http` for 16 ready-made requests):
